@@ -106,7 +106,10 @@ footer a:hover{text-decoration:underline}
 
   /* Pedido por quantidade */
   body{padding-bottom:104px}
-  .qty-box{margin-top:auto;border-top:1px solid var(--line);padding-top:14px}
+  .order-btn{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:var(--green);color:#fff;border:0;text-decoration:none;font-weight:800;font-size:1rem;border-radius:14px;padding:14px 18px;min-height:52px;cursor:pointer}
+  .order-btn.has-qty{background:var(--brand)}
+  .qty-box{display:none;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+  .qty-box.open{display:block}
   .qty-label{display:block;font-weight:700;font-size:.92rem;margin-bottom:8px}
   .qty-controls{display:flex;align-items:center;gap:8px}
   .qty-btn{flex:none;width:46px;height:46px;border-radius:12px;border:1.5px solid #e3d3d8;background:#fff;font-size:1.35rem;font-weight:800;color:var(--brand);cursor:pointer;line-height:1}
@@ -119,7 +122,7 @@ footer a:hover{text-decoration:underline}
   .size-btns button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
   .subtotal{margin:10px 0 0;font-weight:800;color:var(--brand);min-height:1.4em}
   .subtotal .unit{font-weight:600;color:var(--muted);font-size:.9rem}
-  .order-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(33,26,28,.10)}
+  .order-bar{transform:translateY(110%);transition:transform .25s ease;position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(33,26,28,.10)}
   .order-bar-inner{max-width:1120px;margin:0 auto;padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px}
   .order-summary{flex:1;min-width:0}
   .order-summary .total{display:block;font-size:1.15rem;font-weight:900;color:var(--ink)}
@@ -127,6 +130,7 @@ footer a:hover{text-decoration:underline}
   .order-send{flex:none;display:flex;align-items:center;gap:8px;background:var(--green);color:#fff;text-decoration:none;font-weight:800;border-radius:999px;padding:14px 22px;min-height:52px}
   .order-send svg{width:20px;height:20px}
   .order-send.disabled{background:#cfc4c8;pointer-events:none}
+  .order-bar.visible{transform:none}
   body.editing .order-bar{display:none}
   @media (max-width:560px){ .order-send{padding:14px 16px} .order-summary .hint{white-space:normal} }
 </style>
@@ -168,7 +172,7 @@ footer a:hover{text-decoration:underline}
 </div>
 
 <main class="wrap" id="catalogo">
-  <p class="notice"><strong>Peça na quantidade que você precisa.</strong> Os valores são por cento, mas você pode pedir por unidade, sem mínimo: escolha a quantidade em cada salgado e o total é calculado na hora. Depois é só enviar o pedido pelo WhatsApp para a Cleusa confirmar.</p>
+  <p class="notice"><strong>Peça na quantidade que você precisa.</strong> Os valores são por cento, mas você pode pedir por unidade, sem mínimo: toque em “Fazer pedido” no salgado, escolha a quantidade e o total é calculado na hora. Depois é só enviar o pedido pelo WhatsApp para a Cleusa confirmar.</p>
   <div id="sections"></div>
   <p class="empty" id="empty">Nenhum item nesta categoria por enquanto.</p>
 </main>
@@ -287,6 +291,7 @@ function orderLink(item){
 }
 
 var cart = {};
+var openItems = {};
 var tortaSize = "P";
 var TORTA_PRICES = { P: 110, M: 220, G: 300 };
 function money(v){
@@ -319,7 +324,12 @@ function qtyHTML(item){
   if(unit === null){
     return '<div class="order"><a href="' + orderLink(item) + '" target="_blank" rel="noopener">' + WA_SVG + 'Pedir no WhatsApp</a></div>';
   }
-  var html = '<div class="qty-box">';
+  var qty = itemQty(item);
+  var btnText = qty > 0
+    ? qty + " un. · " + money(qty * unit) + " — alterar"
+    : "Fazer pedido";
+  var html = '<button type="button" class="order-btn' + (qty > 0 ? " has-qty" : "") + '" data-order-btn="' + esc(item.id) + '" aria-expanded="' + (openItems[item.id] ? "true" : "false") + '">' + btnText + "</button>"
+    + '<div class="qty-box' + (openItems[item.id] ? " open" : "") + '" data-qty-box="' + esc(item.id) + '">';
   if(isTorta(item)){
     html += '<span class="qty-label">Tamanho</span><div class="size-btns">'
       + ["P","M","G"].map(function(sz){
@@ -364,6 +374,7 @@ function updateOrderBar(){
   var sendEl = document.getElementById("orderSend");
   if(!totalEl || !sendEl) return;
   totalEl.textContent = "Seu pedido: " + money(order.total);
+  document.getElementById("orderBar").classList.toggle("visible", order.lines.length > 0);
   if(order.lines.length){
     hintEl.textContent = order.units + (order.units === 1 ? " unidade" : " unidades") + " · a Cleusa confirma no WhatsApp";
     var text = "Olá, Cleusa! Vim pelo site e quero encomendar:\n"
@@ -385,6 +396,12 @@ function refreshCardQty(item){
   if(input && document.activeElement !== input) input.value = itemQty(item);
   var sub = document.querySelector('[data-subtotal="' + item.id + '"]');
   if(sub) sub.innerHTML = subtotalText(item);
+  var btn = document.querySelector('[data-order-btn="' + item.id + '"]');
+  if(btn){
+    var q = itemQty(item), u = itemUnitPrice(item);
+    btn.textContent = q > 0 ? q + " un. · " + money(q * u) + " — alterar" : "Fazer pedido";
+    btn.classList.toggle("has-qty", q > 0);
+  }
   updateOrderBar();
 }
 function setQty(item, qty){
@@ -394,6 +411,20 @@ function setQty(item, qty){
 }
 function bindOrderEvents(){
   if(editing) return;
+  document.querySelectorAll("[data-order-btn]").forEach(function(btn){
+    var item = findItem(btn.getAttribute("data-order-btn"));
+    if(!item) return;
+    btn.addEventListener("click", function(){
+      openItems[item.id] = !openItems[item.id];
+      var box = document.querySelector('[data-qty-box="' + item.id + '"]');
+      if(box) box.classList.toggle("open", !!openItems[item.id]);
+      btn.setAttribute("aria-expanded", openItems[item.id] ? "true" : "false");
+      if(openItems[item.id]){
+        var input = document.querySelector('[data-qty="' + item.id + '"]');
+        if(input) input.focus();
+      }
+    });
+  });
   document.querySelectorAll("[data-qty]").forEach(function(input){
     var item = findItem(input.getAttribute("data-qty"));
     if(!item) return;
