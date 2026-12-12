@@ -133,6 +133,45 @@ footer a:hover{text-decoration:underline}
   .order-bar.visible{transform:none}
   body.editing .order-bar{display:none}
   @media (max-width:560px){ .order-send{padding:14px 16px} .order-summary .hint{white-space:normal} }
+
+  /* Janela do item e sacola do pedido */
+  .sheet-backdrop{position:fixed;inset:0;z-index:60;background:rgba(33,26,28,.55);display:none;align-items:flex-end;justify-content:center}
+  .sheet-backdrop.open{display:flex}
+  .sheet{background:#fff;width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:10px 22px calc(22px + env(safe-area-inset-bottom));animation:sheetUp .22s ease}
+  @keyframes sheetUp{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+  @media (min-width:640px){ .sheet-backdrop{align-items:center;padding:20px} .sheet{border-radius:22px} }
+  .sheet-handle{width:44px;height:5px;border-radius:99px;background:#e3d3d8;margin:4px auto 14px}
+  .sheet-head{display:flex;gap:14px;align-items:flex-start}
+  .sheet-head img{width:84px;height:84px;object-fit:cover;border-radius:14px;flex:none;background:var(--soft)}
+  .sheet-head h3{margin:2px 0 4px;font-size:1.25rem;line-height:1.25}
+  .sheet-head .price{margin:0;color:var(--brand);font-weight:800}
+  .sheet-head .unit{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+  .sheet-close{margin-left:auto;flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.15rem;cursor:pointer;color:var(--ink)}
+  .sheet .qty-label{margin-top:20px}
+  .sheet .qty-controls .qty-btn{width:54px;height:54px;font-size:1.5rem}
+  .sheet .qty-input{height:54px;font-size:1.3rem}
+  .sheet .qty-chips button{height:42px}
+  .sheet-subtotal{display:flex;justify-content:space-between;align-items:center;margin:20px 0 14px;font-size:1.05rem}
+  .sheet-subtotal strong{font-size:1.35rem;color:var(--brand)}
+  .sheet-add{width:100%;border:0;background:var(--green);color:#fff;font-weight:900;font-size:1.05rem;border-radius:14px;padding:16px;min-height:56px;cursor:pointer}
+  .sheet-add:disabled{background:#cfc4c8;cursor:default}
+  .sheet-remove{width:100%;border:0;background:none;color:#b3261e;font-weight:700;padding:12px;cursor:pointer}
+  .cart-list{margin:6px 0 0}
+  .cart-row{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+  .cart-row img{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;background:var(--soft)}
+  .cart-row .info{flex:1;min-width:0}
+  .cart-row .info strong{display:block;line-height:1.3}
+  .cart-row .info span{color:var(--muted);font-size:.9rem}
+  .cart-row .line-total{font-weight:900;color:var(--brand);white-space:nowrap}
+  .cart-stepper{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .cart-stepper button{width:34px;height:34px;border-radius:10px;border:1.5px solid #e3d3d8;background:#fff;font-weight:900;color:var(--brand);cursor:pointer}
+  .cart-stepper input{width:58px;height:34px;border:1.5px solid #e3d3d8;border-radius:10px;text-align:center;font-weight:800}
+  .cart-total{display:flex;justify-content:space-between;align-items:center;margin:18px 0 14px;font-size:1.1rem}
+  .cart-total strong{font-size:1.45rem;color:var(--brand)}
+  .cart-send{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;background:var(--green);color:#fff;text-decoration:none;font-weight:900;font-size:1.05rem;border-radius:14px;padding:16px;min-height:56px}
+  .cart-send svg{width:21px;height:21px}
+  .cart-continue{width:100%;border:0;background:none;font-weight:800;color:var(--brand);padding:14px;cursor:pointer}
+  .cart-empty{text-align:center;color:var(--muted);padding:28px 0 10px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -190,7 +229,47 @@ footer a:hover{text-decoration:underline}
       <span class="total" id="orderTotal">Seu pedido: R$ 0,00</span>
       <span class="hint" id="orderHint">Escolha as quantidades nos salgados</span>
     </div>
-    <a class="order-send disabled" id="orderSend" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar pedido no WhatsApp</a>
+    <button type="button" class="order-send" id="orderSend">Ver pedido</button>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="itemSheet" role="dialog" aria-modal="true" aria-labelledby="sheetName">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <img id="sheetImg" alt="">
+      <div>
+        <h3 id="sheetName"></h3>
+        <p class="price" id="sheetPrice"></p>
+        <p class="unit" id="sheetUnit"></p>
+      </div>
+      <button type="button" class="sheet-close" id="sheetClose" aria-label="Fechar">✕</button>
+    </div>
+    <div id="sheetSizeWrap"></div>
+    <label class="qty-label" for="sheetQty">Quantidade (unidades)</label>
+    <div class="qty-controls">
+      <button type="button" class="qty-btn" id="sheetDec" aria-label="Diminuir quantidade">−</button>
+      <input class="qty-input" id="sheetQty" type="number" inputmode="numeric" min="0" max="9999" step="1" value="0">
+      <button type="button" class="qty-btn" id="sheetInc" aria-label="Aumentar quantidade">+</button>
+    </div>
+    <div class="qty-chips" id="sheetChips"></div>
+    <div class="sheet-subtotal"><span>Subtotal</span><strong id="sheetSubtotal">R$ 0,00</strong></div>
+    <button type="button" class="sheet-add" id="sheetAdd">Adicionar ao pedido</button>
+    <button type="button" class="sheet-remove" id="sheetRemove" style="display:none">Tirar do pedido</button>
+  </div>
+</div>
+<div class="sheet-backdrop" id="cartSheet" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div><h3 id="cartTitle">Seu pedido</h3>
+      <p class="unit">Confira os itens e envie para a Cleusa confirmar.</p></div>
+      <button type="button" class="sheet-close" id="cartClose" aria-label="Fechar">✕</button>
+    </div>
+    <div class="cart-list" id="cartList"></div>
+    <div class="cart-total"><span>Total</span><strong id="cartTotal">R$ 0,00</strong></div>
+    <a class="cart-send" id="cartSend" href="#" target="_blank" rel="noopener">Enviar pedido no WhatsApp</a>
+    <button type="button" class="cart-continue" id="cartContinue">Continuar escolhendo</button>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -326,32 +405,9 @@ function qtyHTML(item){
   }
   var qty = itemQty(item);
   var btnText = qty > 0
-    ? qty + " un. · " + money(qty * unit) + " — alterar"
+    ? qty + " un. no pedido · " + money(qty * unit)
     : "Fazer pedido";
-  var html = '<button type="button" class="order-btn' + (qty > 0 ? " has-qty" : "") + '" data-order-btn="' + esc(item.id) + '" aria-expanded="' + (openItems[item.id] ? "true" : "false") + '">' + btnText + "</button>"
-    + '<div class="qty-box' + (openItems[item.id] ? " open" : "") + '" data-qty-box="' + esc(item.id) + '">';
-  if(isTorta(item)){
-    html += '<span class="qty-label">Tamanho</span><div class="size-btns">'
-      + ["P","M","G"].map(function(sz){
-          return '<button type="button" data-size="' + sz + '" aria-pressed="' + (tortaSize === sz ? "true" : "false") + '">' + sz + " · " + money(TORTA_PRICES[sz]) + "</button>";
-        }).join("")
-      + "</div>";
-  }
-  html += '<label class="qty-label" for="qty-' + esc(item.id) + '">Quantidade (unidades)</label>'
-    + '<div class="qty-controls">'
-    + '<button type="button" class="qty-btn" data-dec="' + esc(item.id) + '" aria-label="Diminuir quantidade de ' + esc(item.name) + '">−</button>'
-    + '<input class="qty-input" id="qty-' + esc(item.id) + '" data-qty="' + esc(item.id) + '" type="number" inputmode="numeric" min="0" max="9999" step="1" value="' + itemQty(item) + '">'
-    + '<button type="button" class="qty-btn" data-inc="' + esc(item.id) + '" aria-label="Aumentar quantidade de ' + esc(item.name) + '">+</button>'
-    + "</div>";
-  if(!isTorta(item)){
-    html += '<div class="qty-chips">'
-      + [25, 50, 100].map(function(n){
-          return '<button type="button" data-chip="' + esc(item.id) + '" data-chip-qty="' + n + '">' + n + " un.</button>";
-        }).join("")
-      + "</div>";
-  }
-  html += '<p class="subtotal" data-subtotal="' + esc(item.id) + '">' + subtotalText(item) + "</p></div>";
-  return html;
+  return '<button type="button" class="order-btn' + (qty > 0 ? " has-qty" : "") + '" data-order-btn="' + esc(item.id) + '">' + btnText + "</button>";
 }
 function orderLines(){
   var lines = [], total = 0, units = 0;
@@ -371,93 +427,152 @@ function updateOrderBar(){
   var order = orderLines();
   var totalEl = document.getElementById("orderTotal");
   var hintEl = document.getElementById("orderHint");
-  var sendEl = document.getElementById("orderSend");
-  if(!totalEl || !sendEl) return;
+  var sendEl = document.getElementById("cartSend");
+  if(!totalEl) return;
   totalEl.textContent = "Seu pedido: " + money(order.total);
   document.getElementById("orderBar").classList.toggle("visible", order.lines.length > 0);
   if(order.lines.length){
-    hintEl.textContent = order.units + (order.units === 1 ? " unidade" : " unidades") + " · a Cleusa confirma no WhatsApp";
+    hintEl.textContent = order.units + (order.units === 1 ? " unidade" : " unidades") + " · toque para conferir";
     var text = "Olá, Cleusa! Vim pelo site e quero encomendar:\n"
       + order.lines.join("\n")
       + "\nTotal: " + money(order.total)
       + "\nPode confirmar a disponibilidade, a data e se é entrega ou retirada?";
-    sendEl.href = "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(text);
-    sendEl.classList.remove("disabled");
-    sendEl.removeAttribute("aria-disabled");
+    if(sendEl) sendEl.href = "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(text);
   } else {
     hintEl.textContent = "Escolha as quantidades nos salgados";
-    sendEl.href = "#";
-    sendEl.classList.add("disabled");
-    sendEl.setAttribute("aria-disabled", "true");
+    if(sendEl) sendEl.href = "#";
   }
+  var cartTotal = document.getElementById("cartTotal");
+  if(cartTotal) cartTotal.textContent = money(order.total);
 }
 function refreshCardQty(item){
-  var input = document.querySelector('[data-qty="' + item.id + '"]');
-  if(input && document.activeElement !== input) input.value = itemQty(item);
-  var sub = document.querySelector('[data-subtotal="' + item.id + '"]');
-  if(sub) sub.innerHTML = subtotalText(item);
   var btn = document.querySelector('[data-order-btn="' + item.id + '"]');
   if(btn){
     var q = itemQty(item), u = itemUnitPrice(item);
-    btn.textContent = q > 0 ? q + " un. · " + money(q * u) + " — alterar" : "Fazer pedido";
+    btn.textContent = q > 0 ? q + " un. no pedido · " + money(q * u) : "Fazer pedido";
     btn.classList.toggle("has-qty", q > 0);
   }
   updateOrderBar();
+  if(document.getElementById("cartSheet").classList.contains("open")) renderCart();
 }
 function setQty(item, qty){
   qty = Math.max(0, Math.min(9999, Math.floor(Number(qty) || 0)));
   if(qty > 0) cart[item.id] = qty; else delete cart[item.id];
   refreshCardQty(item);
 }
+var sheetItem = null;
+var sheetQty = 0;
+function sheetUnitPrice(){ return sheetItem ? itemUnitPrice(sheetItem) : 0; }
+function renderSheet(){
+  if(!sheetItem) return;
+  var unit = sheetUnitPrice();
+  document.getElementById("sheetQty").value = sheetQty;
+  document.getElementById("sheetSubtotal").textContent = money(sheetQty * unit);
+  document.getElementById("sheetUnit").textContent = isTorta(sheetItem)
+    ? "Tamanho " + tortaSize + " · " + money(unit)
+    : money(unit) + " por unidade · sem quantidade mínima";
+  var add = document.getElementById("sheetAdd");
+  add.disabled = sheetQty <= 0;
+  add.textContent = sheetQty > 0
+    ? "Adicionar ao pedido · " + money(sheetQty * unit)
+    : "Escolha a quantidade";
+  document.getElementById("sheetRemove").style.display = itemQty(sheetItem) > 0 ? "block" : "none";
+  document.querySelectorAll("#sheetSizeWrap [data-size]").forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-size") === tortaSize ? "true" : "false");
+  });
+}
+function openItemSheet(item){
+  sheetItem = item;
+  sheetQty = itemQty(item);
+  document.getElementById("sheetName").textContent = item.name;
+  document.getElementById("sheetPrice").textContent = item.price;
+  var img = document.getElementById("sheetImg");
+  img.src = item.img || "";
+  img.alt = "Foto de " + item.name;
+  img.style.display = item.img ? "block" : "none";
+  var sizeWrap = document.getElementById("sheetSizeWrap");
+  if(isTorta(item)){
+    sizeWrap.innerHTML = '<span class="qty-label">Tamanho</span><div class="size-btns">'
+      + ["P","M","G"].map(function(sz){
+          return '<button type="button" data-size="' + sz + '" aria-pressed="false">' + sz + " · " + money(TORTA_PRICES[sz]) + "</button>";
+        }).join("") + "</div>";
+    sizeWrap.querySelectorAll("[data-size]").forEach(function(btn){
+      btn.addEventListener("click", function(){ tortaSize = btn.getAttribute("data-size"); renderSheet(); });
+    });
+  } else {
+    sizeWrap.innerHTML = "";
+  }
+  var chips = document.getElementById("sheetChips");
+  chips.innerHTML = isTorta(item) ? "" : [25, 50, 100].map(function(n){
+    return '<button type="button" data-sheet-chip="' + n + '">' + n + " un.</button>";
+  }).join("");
+  chips.querySelectorAll("[data-sheet-chip]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      sheetQty = Number(btn.getAttribute("data-sheet-chip"));
+      renderSheet();
+    });
+  });
+  renderSheet();
+  document.getElementById("itemSheet").classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+function closeItemSheet(){
+  document.getElementById("itemSheet").classList.remove("open");
+  document.body.style.overflow = "";
+  sheetItem = null;
+}
+function renderCart(){
+  var list = document.getElementById("cartList");
+  var rows = items.filter(function(item){ return itemQty(item) > 0 && itemUnitPrice(item) !== null; });
+  if(!rows.length){
+    list.innerHTML = '<p class="cart-empty">Seu pedido está vazio.<br>Toque em “Fazer pedido” em um salgado para começar.</p>';
+  } else {
+    list.innerHTML = rows.map(function(item){
+      var qty = itemQty(item), unit = itemUnitPrice(item);
+      var label = item.name + (isTorta(item) ? " (tamanho " + tortaSize + ")" : "");
+      return '<div class="cart-row">'
+        + (item.img ? '<img src="' + esc(item.img) + '" alt="">' : "")
+        + '<div class="info"><strong>' + esc(label) + "</strong>"
+        + "<span>" + money(unit) + (isTorta(item) ? " cada" : " por unidade") + "</span>"
+        + '<div class="cart-stepper">'
+        + '<button type="button" data-cart-dec="' + esc(item.id) + '" aria-label="Diminuir">−</button>'
+        + '<input type="number" inputmode="numeric" min="0" max="9999" value="' + qty + '" data-cart-qty="' + esc(item.id) + '" aria-label="Quantidade de ' + esc(item.name) + '">'
+        + '<button type="button" data-cart-inc="' + esc(item.id) + '" aria-label="Aumentar">+</button>'
+        + "</div></div>"
+        + '<span class="line-total">' + money(qty * unit) + "</span></div>";
+    }).join("");
+    list.querySelectorAll("[data-cart-inc]").forEach(function(btn){
+      var item = findItem(btn.getAttribute("data-cart-inc"));
+      btn.addEventListener("click", function(){ setQty(item, itemQty(item) + (isTorta(item) ? 1 : 10)); });
+    });
+    list.querySelectorAll("[data-cart-dec]").forEach(function(btn){
+      var item = findItem(btn.getAttribute("data-cart-dec"));
+      btn.addEventListener("click", function(){ setQty(item, itemQty(item) - (isTorta(item) ? 1 : 10)); });
+    });
+    list.querySelectorAll("[data-cart-qty]").forEach(function(input){
+      var item = findItem(input.getAttribute("data-cart-qty"));
+      input.addEventListener("change", function(){ setQty(item, input.value); });
+    });
+  }
+  updateOrderBar();
+}
+function openCart(){
+  renderCart();
+  document.getElementById("cartSheet").classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+function closeCart(){
+  document.getElementById("cartSheet").classList.remove("open");
+  document.body.style.overflow = "";
+}
 function bindOrderEvents(){
   if(editing) return;
   document.querySelectorAll("[data-order-btn]").forEach(function(btn){
     var item = findItem(btn.getAttribute("data-order-btn"));
     if(!item) return;
-    btn.addEventListener("click", function(){
-      openItems[item.id] = !openItems[item.id];
-      var box = document.querySelector('[data-qty-box="' + item.id + '"]');
-      if(box) box.classList.toggle("open", !!openItems[item.id]);
-      btn.setAttribute("aria-expanded", openItems[item.id] ? "true" : "false");
-      if(openItems[item.id]){
-        var input = document.querySelector('[data-qty="' + item.id + '"]');
-        if(input) input.focus();
-      }
-    });
-  });
-  document.querySelectorAll("[data-qty]").forEach(function(input){
-    var item = findItem(input.getAttribute("data-qty"));
-    if(!item) return;
-    input.addEventListener("input", function(){ setQty(item, input.value); });
-    input.addEventListener("blur", function(){ input.value = itemQty(item); });
-  });
-  document.querySelectorAll("[data-inc]").forEach(function(btn){
-    var item = findItem(btn.getAttribute("data-inc"));
-    if(!item) return;
-    btn.addEventListener("click", function(){ setQty(item, itemQty(item) + (isTorta(item) ? 1 : 10)); });
-  });
-  document.querySelectorAll("[data-dec]").forEach(function(btn){
-    var item = findItem(btn.getAttribute("data-dec"));
-    if(!item) return;
-    btn.addEventListener("click", function(){ setQty(item, itemQty(item) - (isTorta(item) ? 1 : 10)); });
-  });
-  document.querySelectorAll("[data-chip]").forEach(function(btn){
-    var item = findItem(btn.getAttribute("data-chip"));
-    if(!item) return;
-    btn.addEventListener("click", function(){ setQty(item, Number(btn.getAttribute("data-chip-qty"))); });
-  });
-  document.querySelectorAll("[data-size]").forEach(function(btn){
-    btn.addEventListener("click", function(){
-      tortaSize = btn.getAttribute("data-size");
-      document.querySelectorAll("[data-size]").forEach(function(b){
-        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-      });
-      var torta = findItem("torta-fria");
-      if(torta) refreshCardQty(torta);
-    });
+    btn.addEventListener("click", function(){ openItemSheet(item); });
   });
 }
-
 var WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/></svg>';
 
 function photoHTML(item){
@@ -587,7 +702,43 @@ function resizePhoto(file, done){
   reader.readAsDataURL(file);
 }
 
-document.getElementById("orderSend").innerHTML = WA_SVG + "Enviar pedido no WhatsApp";
+document.getElementById("cartSend").innerHTML = WA_SVG + "Enviar pedido no WhatsApp";
+document.getElementById("orderSend").addEventListener("click", openCart);
+document.getElementById("sheetClose").addEventListener("click", closeItemSheet);
+document.getElementById("cartClose").addEventListener("click", closeCart);
+document.getElementById("cartContinue").addEventListener("click", closeCart);
+document.getElementById("itemSheet").addEventListener("click", function(e){ if(e.target === this) closeItemSheet(); });
+document.getElementById("cartSheet").addEventListener("click", function(e){ if(e.target === this) closeCart(); });
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape"){ closeItemSheet(); closeCart(); }
+});
+document.getElementById("sheetInc").addEventListener("click", function(){
+  sheetQty = Math.min(9999, sheetQty + (sheetItem && isTorta(sheetItem) ? 1 : 10));
+  renderSheet();
+});
+document.getElementById("sheetDec").addEventListener("click", function(){
+  sheetQty = Math.max(0, sheetQty - (sheetItem && isTorta(sheetItem) ? 1 : 10));
+  renderSheet();
+});
+document.getElementById("sheetQty").addEventListener("input", function(){
+  sheetQty = Math.max(0, Math.min(9999, Math.floor(Number(this.value) || 0)));
+  renderSheet();
+  this.value = sheetQty === 0 ? "" : sheetQty;
+});
+document.getElementById("sheetAdd").addEventListener("click", function(){
+  if(!sheetItem || sheetQty <= 0) return;
+  var item = sheetItem;
+  setQty(item, sheetQty);
+  closeItemSheet();
+  toast(item.name + " adicionado ao pedido.");
+});
+document.getElementById("sheetRemove").addEventListener("click", function(){
+  if(!sheetItem) return;
+  var item = sheetItem;
+  setQty(item, 0);
+  closeItemSheet();
+  toast(item.name + " tirado do pedido.");
+});
 document.querySelectorAll("nav.cats button[data-filter]").forEach(function(btn){
   btn.addEventListener("click", function(){
     activeFilter = btn.getAttribute("data-filter");
