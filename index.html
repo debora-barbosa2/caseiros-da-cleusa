@@ -179,6 +179,11 @@ footer a:hover{text-decoration:underline}
   .variant-row .vstep button{width:42px;height:42px;border-radius:12px;border:1.5px solid #e3d3d8;background:#fff;font-size:1.25rem;font-weight:900;color:var(--brand);cursor:pointer}
   .variant-row .vstep input{width:64px;height:42px;border:1.5px solid #e3d3d8;border-radius:12px;text-align:center;font-weight:800;font-size:1.05rem}
   .variant-total{margin:14px 0 0;color:var(--muted);font-weight:700}
+
+  .obs-label{display:block;font-weight:700;font-size:.92rem;margin:18px 0 8px}
+  .obs-input{width:100%;border:1.5px solid #e3d3d8;border-radius:12px;padding:12px 14px;font:inherit;font-size:.98rem;line-height:1.45;resize:vertical;min-height:64px;background:#fff;color:var(--ink)}
+  .obs-input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+  .cart-row .obs{display:block;color:var(--brand);font-size:.88rem;font-style:italic;margin-top:2px}
 </style>
 </head>
 <body>
@@ -248,6 +253,8 @@ footer a:hover{text-decoration:underline}
     </div>
     <div class="qty-chips" id="sheetChips"></div>
     </div>
+    <label class="obs-label" for="sheetObs">Observação (opcional)</label>
+    <textarea class="obs-input" id="sheetObs" rows="2" placeholder="Quer mudar ou acrescentar algo neste salgado? Ex.: sem cebola, bem assado, outro recheio..."></textarea>
     <div class="sheet-subtotal"><span>Subtotal</span><strong id="sheetSubtotal">R$ 0,00</strong></div>
     <button type="button" class="sheet-add" id="sheetAdd">Adicionar ao pedido</button>
     <button type="button" class="sheet-remove" id="sheetRemove" style="display:none">Tirar do pedido</button>
@@ -262,6 +269,8 @@ footer a:hover{text-decoration:underline}
       <button type="button" class="sheet-close" id="cartClose" aria-label="Fechar">✕</button>
     </div>
     <div class="cart-list" id="cartList"></div>
+    <label class="obs-label" for="cartObs">Observação do pedido (opcional)</label>
+    <textarea class="obs-input" id="cartObs" rows="2" placeholder="Alguma especificação geral? Ex.: horário, endereço, tirar ou acrescentar algo..."></textarea>
     <div class="cart-total"><span>Total</span><strong id="cartTotal">R$ 0,00</strong></div>
     <a class="cart-send" id="cartSend" href="#" target="_blank" rel="noopener">Enviar pedido no WhatsApp</a>
     <button type="button" class="cart-continue" id="cartContinue">Continuar escolhendo</button>
@@ -359,6 +368,8 @@ function orderLink(item){
 }
 
 var cart = {};
+var itemObs = {};
+var orderObs = "";
 var VARIANTS = {
   "assados": ["Folhados", "Mini pizza", "Joelho", "Esfirra", "Dog assado"],
   "fritos": ["Risoles", "Pastel", "Coxinha", "Bolinha de queijo", "Croquete", "Caixa mista"]
@@ -420,6 +431,7 @@ function orderLines(){
     var unit = itemUnitPrice(item);
     if(unit === null) return;
     var variants = itemVariants(item);
+    var linesBefore = lines.length;
     if(variants){
       variants.forEach(function(variant){
         var qty = variantQty(item, variant);
@@ -435,6 +447,9 @@ function orderLines(){
         var label = item.name + (isTorta(item) ? " (tamanho " + tortaSize + ")" : "");
         lines.push("• " + qty + " un. " + label);
       }
+    }
+    if(lines.length > linesBefore && itemObs[item.id]){
+      lines.push("  Obs. " + item.name + ": " + itemObs[item.id]);
     }
   });
   return { lines: lines, total: total, units: units };
@@ -452,6 +467,7 @@ function updateOrderBar(){
     var text = "Olá, Cleusa! Vim pelo site e quero encomendar:\n"
       + order.lines.join("\n")
       + "\nTotal: " + money(order.total)
+      + (orderObs ? "\nObservação: " + orderObs : "")
       + "\nVamos combinar a disponibilidade, a data e se é entrega ou retirada?";
     if(sendEl) sendEl.href = "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(text);
   } else {
@@ -531,6 +547,7 @@ function openItemSheet(item){
     variants.forEach(function(v){ sheetVariants[v] = variantQty(item, v); });
   }
   document.getElementById("sheetName").textContent = item.name;
+  document.getElementById("sheetObs").value = itemObs[item.id] || "";
   document.getElementById("sheetPrice").textContent = item.price;
   var img = document.getElementById("sheetImg");
   img.src = item.img || "";
@@ -625,7 +642,7 @@ function renderCart(){
   if(!rows.length){
     list.innerHTML = '<p class="cart-empty">Seu pedido está vazio.<br>Toque em “Fazer pedido” em um salgado para começar.</p>';
   } else {
-    list.innerHTML = rows.map(function(row){
+    list.innerHTML = rows.map(function(row, rowIndex){
       var item = row.item, qty = row.qty, unit = itemUnitPrice(item);
       var label = row.variant
         ? item.name + " — " + row.variant
@@ -635,6 +652,7 @@ function renderCart(){
         + (item.img ? '<img src="' + esc(item.img) + '" alt="">' : "")
         + '<div class="info"><strong>' + esc(label) + "</strong>"
         + "<span>" + money(unit) + (isTorta(item) ? " cada" : " por unidade") + "</span>"
+        + (itemObs[item.id] && (!row.variant || rows.findIndex(function(r){ return r.item.id === item.id; }) === rowIndex) ? '<span class="obs">Obs.: ' + esc(itemObs[item.id]) + "</span>" : "")
         + '<div class="cart-stepper">'
         + '<button type="button" data-cart-dec="' + key + '" aria-label="Diminuir">−</button>'
         + '<input type="number" inputmode="numeric" min="0" max="9999" value="' + qty + '" data-cart-qty="' + key + '" aria-label="Quantidade de ' + esc(label) + '">'
@@ -824,6 +842,10 @@ document.getElementById("orderSend").addEventListener("click", openCart);
 document.getElementById("sheetClose").addEventListener("click", closeItemSheet);
 document.getElementById("cartClose").addEventListener("click", closeCart);
 document.getElementById("cartContinue").addEventListener("click", closeCart);
+document.getElementById("cartObs").addEventListener("input", function(){
+  orderObs = this.value.trim();
+  updateOrderBar();
+});
 document.getElementById("itemSheet").addEventListener("click", function(e){ if(e.target === this) closeItemSheet(); });
 document.getElementById("cartSheet").addEventListener("click", function(e){ if(e.target === this) closeCart(); });
 document.addEventListener("keydown", function(e){
@@ -845,6 +867,8 @@ document.getElementById("sheetQty").addEventListener("input", function(){
 document.getElementById("sheetAdd").addEventListener("click", function(){
   if(!sheetItem || sheetTotalQty() <= 0) return;
   var item = sheetItem;
+  var obs = document.getElementById("sheetObs").value.trim();
+  if(obs) itemObs[item.id] = obs; else delete itemObs[item.id];
   if(itemVariants(item)){
     delete cart[item.id];
     Object.keys(sheetVariants).forEach(function(v){
@@ -860,6 +884,7 @@ document.getElementById("sheetAdd").addEventListener("click", function(){
 document.getElementById("sheetRemove").addEventListener("click", function(){
   if(!sheetItem) return;
   var item = sheetItem;
+  delete itemObs[item.id];
   setQty(item, 0);
   closeItemSheet();
   toast(item.name + " tirado do pedido.");
