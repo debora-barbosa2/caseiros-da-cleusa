@@ -103,6 +103,32 @@ footer a:hover{text-decoration:underline}
   section.cat{padding-top:36px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.toast{transition:none}}
+
+  /* Pedido por quantidade */
+  body{padding-bottom:104px}
+  .qty-box{margin-top:auto;border-top:1px solid var(--line);padding-top:14px}
+  .qty-label{display:block;font-weight:700;font-size:.92rem;margin-bottom:8px}
+  .qty-controls{display:flex;align-items:center;gap:8px}
+  .qty-btn{flex:none;width:46px;height:46px;border-radius:12px;border:1.5px solid #e3d3d8;background:#fff;font-size:1.35rem;font-weight:800;color:var(--brand);cursor:pointer;line-height:1}
+  .qty-btn:active{background:var(--soft)}
+  .qty-input{flex:1;min-width:0;height:46px;border:1.5px solid #e3d3d8;border-radius:12px;text-align:center;font-size:1.1rem;font-weight:800;color:var(--ink);background:#fff}
+  .qty-chips{display:flex;gap:6px;margin-top:8px}
+  .qty-chips button{flex:1;height:36px;border-radius:999px;border:1px solid #e3d3d8;background:var(--soft);font-weight:700;font-size:.88rem;color:var(--ink);cursor:pointer}
+  .size-btns{display:flex;gap:6px;margin-bottom:8px}
+  .size-btns button{flex:1;height:40px;border-radius:12px;border:1.5px solid #e3d3d8;background:#fff;font-weight:800;color:var(--ink);cursor:pointer}
+  .size-btns button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .subtotal{margin:10px 0 0;font-weight:800;color:var(--brand);min-height:1.4em}
+  .subtotal .unit{font-weight:600;color:var(--muted);font-size:.9rem}
+  .order-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(33,26,28,.10)}
+  .order-bar-inner{max-width:1120px;margin:0 auto;padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px}
+  .order-summary{flex:1;min-width:0}
+  .order-summary .total{display:block;font-size:1.15rem;font-weight:900;color:var(--ink)}
+  .order-summary .hint{display:block;color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .order-send{flex:none;display:flex;align-items:center;gap:8px;background:var(--green);color:#fff;text-decoration:none;font-weight:800;border-radius:999px;padding:14px 22px;min-height:52px}
+  .order-send svg{width:20px;height:20px}
+  .order-send.disabled{background:#cfc4c8;pointer-events:none}
+  body.editing .order-bar{display:none}
+  @media (max-width:560px){ .order-send{padding:14px 16px} .order-summary .hint{white-space:normal} }
 </style>
 </head>
 <body>
@@ -142,7 +168,7 @@ footer a:hover{text-decoration:underline}
 </div>
 
 <main class="wrap" id="catalogo">
-  <p class="notice"><strong>Também fazemos quantidades menores.</strong> Os valores dos salgados são por cento, mas você não precisa pedir o cento fechado: chame no WhatsApp e combine a quantidade que precisa.</p>
+  <p class="notice"><strong>Peça na quantidade que você precisa.</strong> Os valores são por cento, mas você pode pedir por unidade, sem mínimo: escolha a quantidade em cada salgado e o total é calculado na hora. Depois é só enviar o pedido pelo WhatsApp para a Cleusa confirmar.</p>
   <div id="sections"></div>
   <p class="empty" id="empty">Nenhum item nesta categoria por enquanto.</p>
 </main>
@@ -153,6 +179,16 @@ footer a:hover{text-decoration:underline}
   <p>Instagram <a href="https://www.instagram.com/caseirosdacleusa" target="_blank" rel="noopener">@caseirosdacleusa</a></p>
 </footer>
 
+
+<div class="order-bar" id="orderBar">
+  <div class="order-bar-inner">
+    <div class="order-summary">
+      <span class="total" id="orderTotal">Seu pedido: R$ 0,00</span>
+      <span class="hint" id="orderHint">Escolha as quantidades nos salgados</span>
+    </div>
+    <a class="order-send disabled" id="orderSend" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar pedido no WhatsApp</a>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -249,6 +285,148 @@ function orderLink(item){
     : " Quero combinar o tamanho.";
   return "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(text);
 }
+
+var cart = {};
+var tortaSize = "P";
+var TORTA_PRICES = { P: 110, M: 220, G: 300 };
+function money(v){
+  return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+function centoPrice(item){
+  if(!item.price || item.price.indexOf("o cento") === -1) return null;
+  var m = item.price.replace(/\./g, "").match(/R\$\s*([0-9]+(?:,[0-9]{1,2})?)/);
+  if(!m) return null;
+  return parseFloat(m[1].replace(",", "."));
+}
+function isTorta(item){ return item.id === "torta-fria"; }
+function itemUnitPrice(item){
+  var cento = centoPrice(item);
+  if(cento !== null) return cento / 100;
+  if(isTorta(item)) return TORTA_PRICES[tortaSize];
+  return null;
+}
+function itemQty(item){ return cart[item.id] || 0; }
+function subtotalText(item){
+  var qty = itemQty(item);
+  var unit = itemUnitPrice(item);
+  if(unit === null) return "";
+  if(qty > 0) return qty + " un. = " + money(qty * unit);
+  if(isTorta(item)) return '<span class="unit">Tamanho ' + tortaSize + ": " + money(unit) + "</span>";
+  return '<span class="unit">' + money(unit) + " por unidade</span>";
+}
+function qtyHTML(item){
+  var unit = itemUnitPrice(item);
+  if(unit === null){
+    return '<div class="order"><a href="' + orderLink(item) + '" target="_blank" rel="noopener">' + WA_SVG + 'Pedir no WhatsApp</a></div>';
+  }
+  var html = '<div class="qty-box">';
+  if(isTorta(item)){
+    html += '<span class="qty-label">Tamanho</span><div class="size-btns">'
+      + ["P","M","G"].map(function(sz){
+          return '<button type="button" data-size="' + sz + '" aria-pressed="' + (tortaSize === sz ? "true" : "false") + '">' + sz + " · " + money(TORTA_PRICES[sz]) + "</button>";
+        }).join("")
+      + "</div>";
+  }
+  html += '<label class="qty-label" for="qty-' + esc(item.id) + '">Quantidade (unidades)</label>'
+    + '<div class="qty-controls">'
+    + '<button type="button" class="qty-btn" data-dec="' + esc(item.id) + '" aria-label="Diminuir quantidade de ' + esc(item.name) + '">−</button>'
+    + '<input class="qty-input" id="qty-' + esc(item.id) + '" data-qty="' + esc(item.id) + '" type="number" inputmode="numeric" min="0" max="9999" step="1" value="' + itemQty(item) + '">'
+    + '<button type="button" class="qty-btn" data-inc="' + esc(item.id) + '" aria-label="Aumentar quantidade de ' + esc(item.name) + '">+</button>'
+    + "</div>";
+  if(!isTorta(item)){
+    html += '<div class="qty-chips">'
+      + [25, 50, 100].map(function(n){
+          return '<button type="button" data-chip="' + esc(item.id) + '" data-chip-qty="' + n + '">' + n + " un.</button>";
+        }).join("")
+      + "</div>";
+  }
+  html += '<p class="subtotal" data-subtotal="' + esc(item.id) + '">' + subtotalText(item) + "</p></div>";
+  return html;
+}
+function orderLines(){
+  var lines = [], total = 0, units = 0;
+  items.forEach(function(item){
+    var qty = itemQty(item);
+    var unit = itemUnitPrice(item);
+    if(qty > 0 && unit !== null){
+      var sub = qty * unit;
+      total += sub; units += qty;
+      var label = item.name + (isTorta(item) ? " (tamanho " + tortaSize + ")" : "");
+      lines.push("• " + qty + " un. " + label + " — " + money(sub));
+    }
+  });
+  return { lines: lines, total: total, units: units };
+}
+function updateOrderBar(){
+  var order = orderLines();
+  var totalEl = document.getElementById("orderTotal");
+  var hintEl = document.getElementById("orderHint");
+  var sendEl = document.getElementById("orderSend");
+  if(!totalEl || !sendEl) return;
+  totalEl.textContent = "Seu pedido: " + money(order.total);
+  if(order.lines.length){
+    hintEl.textContent = order.units + (order.units === 1 ? " unidade" : " unidades") + " · a Cleusa confirma no WhatsApp";
+    var text = "Olá, Cleusa! Vim pelo site e quero encomendar:\n"
+      + order.lines.join("\n")
+      + "\nTotal: " + money(order.total)
+      + "\nPode confirmar a disponibilidade, a data e se é entrega ou retirada?";
+    sendEl.href = "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(text);
+    sendEl.classList.remove("disabled");
+    sendEl.removeAttribute("aria-disabled");
+  } else {
+    hintEl.textContent = "Escolha as quantidades nos salgados";
+    sendEl.href = "#";
+    sendEl.classList.add("disabled");
+    sendEl.setAttribute("aria-disabled", "true");
+  }
+}
+function refreshCardQty(item){
+  var input = document.querySelector('[data-qty="' + item.id + '"]');
+  if(input && document.activeElement !== input) input.value = itemQty(item);
+  var sub = document.querySelector('[data-subtotal="' + item.id + '"]');
+  if(sub) sub.innerHTML = subtotalText(item);
+  updateOrderBar();
+}
+function setQty(item, qty){
+  qty = Math.max(0, Math.min(9999, Math.floor(Number(qty) || 0)));
+  if(qty > 0) cart[item.id] = qty; else delete cart[item.id];
+  refreshCardQty(item);
+}
+function bindOrderEvents(){
+  if(editing) return;
+  document.querySelectorAll("[data-qty]").forEach(function(input){
+    var item = findItem(input.getAttribute("data-qty"));
+    if(!item) return;
+    input.addEventListener("input", function(){ setQty(item, input.value); });
+    input.addEventListener("blur", function(){ input.value = itemQty(item); });
+  });
+  document.querySelectorAll("[data-inc]").forEach(function(btn){
+    var item = findItem(btn.getAttribute("data-inc"));
+    if(!item) return;
+    btn.addEventListener("click", function(){ setQty(item, itemQty(item) + (isTorta(item) ? 1 : 10)); });
+  });
+  document.querySelectorAll("[data-dec]").forEach(function(btn){
+    var item = findItem(btn.getAttribute("data-dec"));
+    if(!item) return;
+    btn.addEventListener("click", function(){ setQty(item, itemQty(item) - (isTorta(item) ? 1 : 10)); });
+  });
+  document.querySelectorAll("[data-chip]").forEach(function(btn){
+    var item = findItem(btn.getAttribute("data-chip"));
+    if(!item) return;
+    btn.addEventListener("click", function(){ setQty(item, Number(btn.getAttribute("data-chip-qty"))); });
+  });
+  document.querySelectorAll("[data-size]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      tortaSize = btn.getAttribute("data-size");
+      document.querySelectorAll("[data-size]").forEach(function(b){
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      var torta = findItem("torta-fria");
+      if(torta) refreshCardQty(torta);
+    });
+  });
+}
+
 var WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/></svg>';
 
 function photoHTML(item){
@@ -282,7 +460,7 @@ function cardHTML(item){
       + '<h3>' + esc(item.name) + '</h3>'
       + '<p class="price">' + esc(item.price) + '</p>'
       + (item.desc ? '<p class="desc">' + esc(item.desc) + '</p>' : '')
-      + '<div class="order"><a href="' + orderLink(item) + '" target="_blank" rel="noopener">' + WA_SVG + 'Pedir no WhatsApp</a></div>'
+      + qtyHTML(item)
       + '</article>';
   }
   var opts = CATEGORIES.map(function(c){
@@ -312,6 +490,8 @@ function render(){
   document.getElementById("empty").style.display = anyVisible ? "none" : "block";
   bindGallery();
   bindCardEvents();
+  bindOrderEvents();
+  updateOrderBar();
 }
 
 function findItem(id){
@@ -376,6 +556,7 @@ function resizePhoto(file, done){
   reader.readAsDataURL(file);
 }
 
+document.getElementById("orderSend").innerHTML = WA_SVG + "Enviar pedido no WhatsApp";
 document.querySelectorAll("nav.cats button[data-filter]").forEach(function(btn){
   btn.addEventListener("click", function(){
     activeFilter = btn.getAttribute("data-filter");
