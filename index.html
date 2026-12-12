@@ -397,7 +397,7 @@ function orderLines(){
       var sub = qty * unit;
       total += sub; units += qty;
       var label = item.name + (isTorta(item) ? " (tamanho " + tortaSize + ")" : "");
-      lines.push("• " + qty + " un. " + label + " — " + money(sub));
+      lines.push("• " + qty + " un. " + label);
     }
   });
   return { lines: lines, total: total, units: units };
@@ -415,7 +415,7 @@ function updateOrderBar(){
     var text = "Olá, Cleusa! Vim pelo site e quero encomendar:\n"
       + order.lines.join("\n")
       + "\nTotal: " + money(order.total)
-      + "\nPode confirmar a disponibilidade, a data e se é entrega ou retirada?";
+      + "\nVamos combinar a disponibilidade, a data e se é entrega ou retirada?";
     if(sendEl) sendEl.href = "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(text);
   } else {
     hintEl.textContent = "Escolha as quantidades nos salgados";
