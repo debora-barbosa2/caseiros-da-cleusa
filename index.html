@@ -193,23 +193,8 @@ footer a:hover{text-decoration:underline}
     <button type="button" data-filter="normal" aria-pressed="false">Normais</button>
     <button type="button" data-filter="gourmet" aria-pressed="false">Gourmet</button>
     <button type="button" data-filter="especial" aria-pressed="false">Especiais</button>
-    <button type="button" class="edit-btn" id="editToggle" aria-pressed="false">Editar</button>
   </div>
 </nav>
-
-<div class="edit-panel">
-  <div class="wrap">
-    <p><strong>Modo de edição.</strong> Troque nome, preço, descrição, foto e categoria de cada item, adicione itens novos ou remova os que não quiser mais. As alterações ficam salvas neste navegador; para valerem para todo mundo, copie ou baixe os dados atualizados e envie para quem cuida da página.</p>
-    <div class="edit-actions">
-      <button type="button" class="small-btn" id="addItem">Adicionar item</button>
-      <button type="button" class="small-btn" id="copyData">Copiar dados atualizados</button>
-      <button type="button" class="small-btn" id="downloadData">Baixar dados (arquivo)</button>
-      <button type="button" class="small-btn danger" id="resetData">Voltar ao catálogo original</button>
-      <span class="save-note" id="saveNote" role="status"></span>
-    </div>
-  </div>
-</div>
-
 <main class="wrap" id="catalogo">
   <p class="notice"><strong>Peça na quantidade que você precisa.</strong> Os valores são por cento, mas você pode pedir por unidade, sem mínimo: toque em “Fazer pedido” no salgado, escolha a quantidade e o total é calculado na hora. Depois é só enviar o pedido pelo WhatsApp para a Cleusa confirmar.</p>
   <div id="sections"></div>
@@ -330,13 +315,7 @@ var editing = false;
 var activeFilter = "todos";
 
 function loadItems(){
-  try{
-    var raw = localStorage.getItem(STORAGE_KEY);
-    if(raw){
-      var parsed = JSON.parse(raw);
-      if(Array.isArray(parsed) && parsed.length) return parsed;
-    }
-  }catch(e){}
+  try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
   return JSON.parse(JSON.stringify(DEFAULT_ITEMS));
 }
 function saveItems(){
@@ -748,65 +727,6 @@ document.querySelectorAll("nav.cats button[data-filter]").forEach(function(btn){
     render();
   });
 });
-var editToggle = document.getElementById("editToggle");
-editToggle.addEventListener("click", function(){
-  editing = !editing;
-  document.body.classList.toggle("editing", editing);
-  editToggle.setAttribute("aria-pressed", editing ? "true" : "false");
-  editToggle.textContent = editing ? "Terminar" : "Editar";
-  render();
-});
-document.getElementById("addItem").addEventListener("click", function(){
-  var item = { id:"item-" + Date.now(), cat:"normal", name:"Novo salgado",
-    price:"R$ 0 o cento", img:"", desc:"" };
-  items.push(item); saveItems(); render();
-  var el = document.querySelector('.card[data-id="' + item.id + '"]');
-  if(el){ el.scrollIntoView({behavior:"smooth", block:"center"});
-    var nameInput = el.querySelector('[data-field="name"]');
-    if(nameInput){ nameInput.focus(); nameInput.select(); } }
-  toast("Item novo adicionado aos salgados normais.");
-});
-function exportText(){
-  return JSON.stringify({ catalogo:"Caseiros da Cleusa", atualizadoEm:new Date().toISOString(), itens:items }, null, 2);
-}
-document.getElementById("copyData").addEventListener("click", function(){
-  var text = exportText();
-  function fallback(){
-    var ta = document.createElement("textarea");
-    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    try{ document.execCommand("copy"); toast("Dados copiados."); }
-    catch(e){ toast("Não consegui copiar. Use o botão de baixar o arquivo."); }
-    document.body.removeChild(ta);
-  }
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(function(){ toast("Dados copiados."); }, fallback);
-  } else fallback();
-});
-document.getElementById("downloadData").addEventListener("click", function(){
-  var blob = new Blob([exportText()], {type:"application/json"});
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "catalogo-caseiros-da-cleusa.json";
-  document.body.appendChild(a); a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
-  toast("Arquivo baixado.");
-});
-document.getElementById("resetData").addEventListener("click", function(){
-  var btn = this;
-  if(btn.dataset.armed !== "1"){
-    btn.dataset.armed = "1";
-    btn.textContent = "Clique de novo para restaurar";
-    setTimeout(function(){ btn.dataset.armed=""; btn.textContent="Voltar ao catálogo original"; }, 4000);
-    return;
-  }
-  btn.dataset.armed = ""; btn.textContent = "Voltar ao catálogo original";
-  items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
-  try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
-  render();
-  toast("Catálogo original restaurado.");
-});
-
 render();
 </script>
 </body>
