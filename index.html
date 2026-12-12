@@ -184,6 +184,11 @@ footer a:hover{text-decoration:underline}
   .obs-input{width:100%;border:1.5px solid #e3d3d8;border-radius:12px;padding:12px 14px;font:inherit;font-size:.98rem;line-height:1.45;resize:vertical;min-height:64px;background:#fff;color:var(--ink)}
   .obs-input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
   .cart-row .obs{display:block;color:var(--brand);font-size:.88rem;font-style:italic;margin-top:2px}
+
+  .variant-group{margin-top:18px}
+  .variant-group h4{margin:0 0 2px;font-size:1rem;color:var(--brand)}
+  .variant-group .gnote{margin:0 0 4px;color:var(--muted);font-size:.88rem}
+  .variant-row .vname{font-weight:600}
 </style>
 </head>
 <body>
@@ -370,11 +375,43 @@ function orderLink(item){
 var cart = {};
 var itemObs = {};
 var orderObs = "";
-var VARIANTS = {
-  "assados": ["Folhados", "Mini pizza", "Joelho", "Esfirra", "Dog assado"],
-  "fritos": ["Risoles", "Pastel", "Coxinha", "Bolinha de queijo", "Croquete", "Caixa mista"]
+var VARIANT_GROUPS = {
+  "assados": [
+    { name: "Folhados e empada folhada", flavors: ["Salsicha", "Frango", "Carne", "Presunto e queijo", "Goiabada"] },
+    { name: "Mini pizza", flavors: ["Frango", "Presunto", "Brócolis", "Palmito", "Queijo", "Fricassé", "Calabresa"] },
+    { name: "Joelho e esfirra", note: "Contêm limão e requeijão", flavors: ["Presunto e queijo", "Frango", "Carne"] },
+    { name: "Dog assado", flavors: ["Salsicha", "Presunto e queijo", "Calabresa", "Goiabada"] }
+  ],
+  "fritos": [
+    { name: "Risoles", flavors: ["Frango", "Carne", "Presunto e queijo"] },
+    { name: "Pastel (pastelina)", flavors: ["Carne", "Frango", "Presunto e queijo", "Goiabada com queijo"] },
+    { name: "Caixa mista", flavors: ["Caixa mista"] },
+    { name: "Bolinha", flavors: ["5 queijos", "Carne com queijo"] },
+    { name: "Coxinha", flavors: ["Frango"] },
+    { name: "Croquete", flavors: ["Croquete"] },
+    { name: "Mini churros", flavors: ["Mumu"] },
+    { name: "Enroladinho", flavors: ["Pastelina"] },
+    { name: "Empanado", flavors: ["Salsicha"] }
+  ]
 };
-function itemVariants(item){ return VARIANTS[item.id] || null; }
+function variantLabel(group, flavor){
+  if(group.flavors.length === 1 && flavor === group.name) return group.name;
+  if(group.name === "Coxinha") return "Coxinha de frango";
+  if(group.name === "Mini churros") return "Mini churros Mumu";
+  if(group.name === "Enroladinho") return "Enroladinho de pastelina";
+  if(group.name === "Empanado") return "Empanado de salsicha";
+  return group.name + " de " + flavor.charAt(0).toLowerCase() + flavor.slice(1);
+}
+function itemVariantGroups(item){ return VARIANT_GROUPS[item.id] || null; }
+function itemVariants(item){
+  var groups = itemVariantGroups(item);
+  if(!groups) return null;
+  var labels = [];
+  groups.forEach(function(group){
+    group.flavors.forEach(function(flavor){ labels.push(variantLabel(group, flavor)); });
+  });
+  return labels;
+}
 function variantQty(item, variant){
   var entry = cart[item.id];
   return (entry && typeof entry === "object") ? (entry[variant] || 0) : 0;
@@ -568,14 +605,21 @@ function openItemSheet(item){
   var variantsWrap = document.getElementById("sheetVariants");
   document.getElementById("sheetSingleQty").style.display = variants ? "none" : "block";
   if(variants){
-    variantsWrap.innerHTML = '<span class="qty-label">Quais você quer? Quantidade de cada um</span>'
-      + variants.map(function(variant){
-          return '<div class="variant-row"><span class="vname">' + esc(variant) + '</span>'
-            + '<span class="vstep">'
-            + '<button type="button" data-variant-dec="' + esc(variant) + '" aria-label="Diminuir ' + esc(variant) + '">−</button>'
-            + '<input type="number" inputmode="numeric" min="0" max="9999" step="1" value="' + (sheetVariants[variant] || 0) + '" data-variant-qty="' + esc(variant) + '" aria-label="Quantidade de ' + esc(variant) + '">'
-            + '<button type="button" data-variant-inc="' + esc(variant) + '" aria-label="Aumentar ' + esc(variant) + '">+</button>'
-            + "</span></div>";
+    variantsWrap.innerHTML = '<span class="qty-label">Quais sabores você quer? Quantidade de cada um</span>'
+      + itemVariantGroups(item).map(function(group){
+          return '<div class="variant-group"><h4>' + esc(group.name) + "</h4>"
+            + (group.note ? '<p class="gnote">' + esc(group.note) + "</p>" : "")
+            + group.flavors.map(function(flavor){
+                var label = variantLabel(group, flavor);
+                var display = group.flavors.length === 1 ? label : flavor;
+                return '<div class="variant-row"><span class="vname">' + esc(display) + '</span>'
+                  + '<span class="vstep">'
+                  + '<button type="button" data-variant-dec="' + esc(label) + '" aria-label="Diminuir ' + esc(label) + '">−</button>'
+                  + '<input type="number" inputmode="numeric" min="0" max="9999" step="1" value="' + (sheetVariants[label] || 0) + '" data-variant-qty="' + esc(label) + '" aria-label="Quantidade de ' + esc(label) + '">'
+                  + '<button type="button" data-variant-inc="' + esc(label) + '" aria-label="Aumentar ' + esc(label) + '">+</button>'
+                  + "</span></div>";
+              }).join("")
+            + "</div>";
         }).join("")
       + '<p class="variant-total" id="variantTotal"></p>';
     variantsWrap.querySelectorAll("[data-variant-inc]").forEach(function(btn){
